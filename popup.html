@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JM Time Tracker</title>
+  <style>
+    body {
+      width: 330px;
+      margin: 0;
+      padding: 12px;
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      font-size: 13px;
+      color: #0f172a;
+      background: #f8fafc;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 15px;
+    }
+    .site {
+      padding: 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      word-break: break-all;
+      margin-bottom: 8px;
+    }
+    .status {
+      margin: 6px 0 10px;
+      font-size: 12px;
+      color: #475569;
+    }
+    .row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    button {
+      padding: 5px 9px;
+      font-size: 12px;
+      border: 1px solid #94a3b8;
+      border-radius: 5px;
+      background: #fff;
+      cursor: pointer;
+    }
+    button.primary {
+      background: #0369a1;
+      border-color: #0369a1;
+      color: #fff;
+      font-weight: 600;
+    }
+    button:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+    #msg {
+      min-height: 16px;
+      font-size: 12px;
+      color: #334155;
+      margin-bottom: 10px;
+    }
+    #enabled-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid #e2e8f0;
+    }
+    #enabled-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 0;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 12px;
+      word-break: break-all;
+    }
+    #enabled-list button {
+      padding: 2px 6px;
+      font-size: 11px;
+      flex: 0 0 auto;
+    }
+    .hint {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #64748b;
+      line-height: 1.35;
+    }
+  </style>
+</head>
+<body>
+  <h1>JM Time Tracker</h1>
+  <div class="site" id="site">Reading current tab...</div>
+  <div class="status" id="status"></div>
+  <div class="row">
+    <button type="button" class="primary" id="enable-btn">Enable on this site</button>
+    <button type="button" id="run-btn">Run now</button>
+    <button type="button" id="disable-btn">Disable site</button>
+  </div>
+  <div id="msg"></div>
+  <ul id="enabled-list"></ul>
+  <div class="hint">
+    The tracker runs from <strong>jm-time-tracker-fixed.user.js</strong> in this extension folder.
+    Once a site is enabled, it is injected automatically whenever a page on that origin finishes loading.
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

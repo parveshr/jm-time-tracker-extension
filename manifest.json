@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "JM Time Tracker",
+  "version": "1.0.0",
+  "description": "Injects and runs the JM monthly time tracker overlay on enabled sites.",
+  "permissions": [
+    "storage",
+    "scripting",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "JM Time Tracker",
+    "default_popup": "popup.html"
+  }
+}
