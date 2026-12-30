@@ -25,4 +25,5 @@ After enabling, the tracker injects automatically whenever a page on that origin
 
 - The script file keeps the same `localStorage` keys, so existing cached weeks and ledger remain available.
 - The extension uses `host_permissions: ["<all_urls>"]` because enabled sites are chosen at runtime in the popup. The tracker script itself only injects on origins you explicitly enable.
+- It also supports `chrome-extension://` pages (such as the NaviPartner Resource journal page). Chrome blocks normal scripting injection into another extension's page, so the extension uses `chrome.debugger` briefly to evaluate the tracker script there, then detaches. If DevTools is currently attached to that tab, close DevTools first or injection will report failure.
 - If you edit `jm-time-tracker-fixed.user.js`, reload the extension on `chrome://extensions` and reload the timesheet page.

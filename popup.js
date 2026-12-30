@@ -15,8 +15,10 @@ let enabledOrigins = [];
 function originOf(url) {
   try {
     const u = new URL(url);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-    return u.origin;
+    if (u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'chrome-extension:') {
+      return `${u.protocol}//${u.host}`;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -47,7 +49,7 @@ function render() {
   }
 
   if (!activeOrigin) {
-    statusEl.textContent = 'Open a normal http/https site to enable the tracker.';
+    statusEl.textContent = 'Open a normal web page or the extension page to enable the tracker.';
     enableBtn.disabled = true;
     disableBtn.disabled = true;
     runBtn.disabled = !activeTab;

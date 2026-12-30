@@ -9,15 +9,88 @@ async function getEnabledOrigins() {
 function originOf(url) {
   try {
     const u = new URL(url);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-    return u.origin;
+    if (u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'chrome-extension:') {
+      return `${u.protocol}//${u.host}`;
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-async function injectTracker(tabId) {
+function isExtensionPage(url) {
+  try {
+    return new URL(url).protocol === 'chrome-extension:';
+  } catch {
+    return false;
+  }
+}
+
+let scriptSourcePromise = null;
+function getScriptSource() {
+  if (!scriptSourcePromise) {
+    scriptSourcePromise = fetch(chrome.runtime.getURL(SCRIPT_FILE)).then(res => {
+      if (!res.ok) throw new Error(`Failed to load ${SCRIPT_FILE}`);
+      return res.text();
+    });
+  }
+  return scriptSourcePromise;
+}
+
+// chrome.scripting cannot inject into another extension's chrome-extension:// page.
+// In that case use the DevTools protocol via chrome.debugger, then detach immediately.
+async function injectViaDebugger(tabId) {
+  const target = { tabId };
+  let attachedHere = false;
+  try {
+    await chrome.debugger.attach(target, '1.3');
+    attachedHere = true;
+  } catch (err) {
+    const msg = String(err?.message || err || '');
+    if (/another debugger/i.test(msg) || !/already attached/i.test(msg)) {
+      console.warn('[JM Time Tracker] debugger attach failed:', err);
+      return false;
+    }
+  }
+
+  try {
+    const source = await getScriptSource();
+    const result = await chrome.debugger.sendCommand(target, 'Runtime.evaluate', {
+      expression: source,
+      awaitPromise: false,
+      returnByValue: true,
+      userGesture: true,
+    });
+    if (result?.exceptionDetails) {
+      console.warn('[JM Time Tracker] evaluated script threw:', result.exceptionDetails);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('[JM Time Tracker] debugger injection failed:', err);
+    return false;
+  } finally {
+    if (attachedHere) {
+      try { await chrome.debugger.detach(target); } catch {}
+    }
+  }
+}
+
+async function injectTracker(tabId, urlHint = '') {
   if (typeof tabId !== 'number') return false;
+
+  let url = urlHint;
+  if (!url) {
+    try {
+      const tab = await chrome.tabs.get(tabId);
+      url = tab.url || '';
+    } catch {}
+  }
+
+  if (isExtensionPage(url)) {
+    return injectViaDebugger(tabId);
+  }
+
   try {
     await chrome.scripting.executeScript({
       target: { tabId },
@@ -35,7 +108,7 @@ async function injectIntoMatchingTabs(origin) {
   for (const tab of tabs) {
     if (tab.id == null) continue;
     if (originOf(tab.url || '') === origin) {
-      await injectTracker(tab.id);
+      await injectTracker(tab.id, tab.url || '');
     }
   }
 }
@@ -46,7 +119,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (!origin) return;
   const origins = await getEnabledOrigins();
   if (!origins.includes(origin)) return;
-  await injectTracker(tabId);
+  await injectTracker(tabId, tab.url || '');
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
