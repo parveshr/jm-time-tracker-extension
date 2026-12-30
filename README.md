@@ -12,18 +12,32 @@ Loads and injects `jm-time-tracker-fixed.user.js` without Tampermonkey.
 6. Click the **JM Time Tracker** extension icon in the toolbar.
 7. Click **Enable on this site**.
 
-After enabling, the tracker injects automatically whenever a page on that origin finishes loading. You can also click **Run now** to inject without reloading.
+For normal `http://` / `https://` pages, enabling means the tracker injects automatically on every page load.
+
+## NaviPartner `chrome-extension://` page
+
+Chrome blocks one extension from injecting scripts (including via `chrome.debugger`) into another extension's `chrome-extension://` page. For those pages the extension adds a **JM Tracker** DevTools panel:
+
+1. Open the NaviPartner Resource journal page.
+2. Click the extension icon and **Enable on this site** once. The extension now accepts the `chrome-extension://...` origin.
+3. Press **F12** to open DevTools.
+4. Open the **JM Tracker** panel (may be under `>>` in the DevTools tabs).
+5. The panel runs the tracker automatically; after each page reload it runs again if DevTools stays open.
+6. You can close DevTools after the tracker box appears — it stays active until the page reloads.
+
+You can also click **Run Tracker Now** in the panel to inject manually without enabling the site first.
 
 ## Files
 
 - `manifest.json` — Manifest V3 definition
-- `background.js` — auto-inject on enabled origins
+- `background.js` — auto-inject on enabled http/https origins
 - `popup.html` / `popup.js` — enable/disable current site and run manually
-- `jm-time-tracker-fixed.user.js` — the tracker source script (fixed version)
+- `devtools.html` / `devtools.js` — DevTools registration and auto-run
+- `devtools-common.js` — shared DevTools eval helpers
+- `panel.html` / `panel.js` — JM Tracker DevTools panel
+- `jm-time-tracker-fixed.user.js` — the tracker source script
 
 ## Notes
 
-- The script file keeps the same `localStorage` keys, so existing cached weeks and ledger remain available.
-- The extension uses `host_permissions: ["<all_urls>"]` because enabled sites are chosen at runtime in the popup. The tracker script itself only injects on origins you explicitly enable.
-- It also supports `chrome-extension://` pages (such as the NaviPartner Resource journal page). Chrome blocks normal scripting injection into another extension's page, so the extension uses `chrome.debugger` briefly to evaluate the tracker script there, then detaches. If DevTools is currently attached to that tab, close DevTools first or injection will report failure.
+- The extension keeps the same `localStorage` keys, so existing cached weeks and ledger remain available.
 - If you edit `jm-time-tracker-fixed.user.js`, reload the extension on `chrome://extensions` and reload the timesheet page.

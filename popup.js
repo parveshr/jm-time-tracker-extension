@@ -48,11 +48,20 @@ function render() {
     siteEl.textContent = 'No active web tab';
   }
 
+  const isExtensionPage = Boolean(activeOrigin && activeOrigin.startsWith('chrome-extension://'));
+
   if (!activeOrigin) {
     statusEl.textContent = 'Open a normal web page or the extension page to enable the tracker.';
     enableBtn.disabled = true;
     disableBtn.disabled = true;
     runBtn.disabled = !activeTab;
+  } else if (isExtensionPage) {
+    statusEl.textContent = isEnabled
+      ? `Enabled on ${activeOrigin}. Open DevTools (F12) on this tab — the JM Tracker panel runs automatically.`
+      : `Chrome blocks direct injection into another extension page. Enable here, then open DevTools (F12) and use the JM Tracker panel.`;
+    enableBtn.disabled = isEnabled;
+    disableBtn.disabled = !isEnabled;
+    runBtn.disabled = false;
   } else {
     statusEl.textContent = isEnabled
       ? `Enabled on ${activeOrigin} — auto-runs on page reload.`
@@ -100,19 +109,28 @@ async function init() {
 
 enableBtn.addEventListener('click', async () => {
   if (!activeOrigin || !activeTab) return;
-  setMsg('Injecting...');
+  setMsg('Saving...');
   const res = await sendMessage({
     type: 'enable-site',
     origin: activeOrigin,
     tabId: activeTab.id,
   });
   enabledOrigins = Array.isArray(res.origins) ? res.origins : enabledOrigins;
-  setMsg(res.ok ? `Enabled and injected on ${activeOrigin}.` : 'Injection failed — check that the page is loaded and try again.');
+  const isExt = activeOrigin.startsWith('chrome-extension://');
+  setMsg(res.ok
+    ? (isExt
+      ? 'Enabled. Open DevTools (F12) on this tab; the JM Tracker panel will run automatically.'
+      : `Enabled and injected on ${activeOrigin}.`)
+    : 'Could not save site setting.');
   render();
 });
 
 runBtn.addEventListener('click', async () => {
   if (!activeTab || activeTab.id == null) return;
+  if (activeOrigin && activeOrigin.startsWith('chrome-extension://')) {
+    setMsg('Chrome blocks direct injection into another extension page. Press F12 (DevTools) on this tab and use the JM Tracker panel.');
+    return;
+  }
   setMsg('Running...');
   const res = await sendMessage({ type: 'inject-now', tabId: activeTab.id });
   setMsg(res.ok ? `Tracker executed on ${activeOrigin || 'this page'}.` : 'Could not run on this tab.');

@@ -26,56 +26,6 @@ function isExtensionPage(url) {
   }
 }
 
-let scriptSourcePromise = null;
-function getScriptSource() {
-  if (!scriptSourcePromise) {
-    scriptSourcePromise = fetch(chrome.runtime.getURL(SCRIPT_FILE)).then(res => {
-      if (!res.ok) throw new Error(`Failed to load ${SCRIPT_FILE}`);
-      return res.text();
-    });
-  }
-  return scriptSourcePromise;
-}
-
-// chrome.scripting cannot inject into another extension's chrome-extension:// page.
-// In that case use the DevTools protocol via chrome.debugger, then detach immediately.
-async function injectViaDebugger(tabId) {
-  const target = { tabId };
-  let attachedHere = false;
-  try {
-    await chrome.debugger.attach(target, '1.3');
-    attachedHere = true;
-  } catch (err) {
-    const msg = String(err?.message || err || '');
-    if (/another debugger/i.test(msg) || !/already attached/i.test(msg)) {
-      console.warn('[JM Time Tracker] debugger attach failed:', err);
-      return false;
-    }
-  }
-
-  try {
-    const source = await getScriptSource();
-    const result = await chrome.debugger.sendCommand(target, 'Runtime.evaluate', {
-      expression: source,
-      awaitPromise: false,
-      returnByValue: true,
-      userGesture: true,
-    });
-    if (result?.exceptionDetails) {
-      console.warn('[JM Time Tracker] evaluated script threw:', result.exceptionDetails);
-      return false;
-    }
-    return true;
-  } catch (err) {
-    console.warn('[JM Time Tracker] debugger injection failed:', err);
-    return false;
-  } finally {
-    if (attachedHere) {
-      try { await chrome.debugger.detach(target); } catch {}
-    }
-  }
-}
-
 async function injectTracker(tabId, urlHint = '') {
   if (typeof tabId !== 'number') return false;
 
@@ -87,9 +37,9 @@ async function injectTracker(tabId, urlHint = '') {
     } catch {}
   }
 
-  if (isExtensionPage(url)) {
-    return injectViaDebugger(tabId);
-  }
+  // Chrome forbids normal script/debugger injection into another extension's page.
+  // Those pages are handled by the JM Tracker DevTools panel instead.
+  if (isExtensionPage(url)) return false;
 
   try {
     await chrome.scripting.executeScript({
@@ -104,6 +54,7 @@ async function injectTracker(tabId, urlHint = '') {
 }
 
 async function injectIntoMatchingTabs(origin) {
+  if (origin.startsWith('chrome-extension://')) return;
   const tabs = await chrome.tabs.query({});
   for (const tab of tabs) {
     if (tab.id == null) continue;
@@ -116,7 +67,7 @@ async function injectIntoMatchingTabs(origin) {
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (changeInfo.status !== 'complete') return;
   const origin = originOf(tab.url || '');
-  if (!origin) return;
+  if (!origin || origin.startsWith('chrome-extension://')) return;
   const origins = await getEnabledOrigins();
   if (!origins.includes(origin)) return;
   await injectTracker(tabId, tab.url || '');
